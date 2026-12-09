@@ -8,7 +8,7 @@
 
 目标：数据库建表、金额处理、全部增删改查与统计、CSV 导出都已实现并被 pytest 覆盖，暂不涉及任何交互界面。
 
-### 1.1 金额处理 `campus_ledger/money.py`
+### 1.1 金额处理 `campus_ledger/money.py` ✅
 - 实现 `parse_cents(text) -> int`（用 `decimal.Decimal`，支持整数/1~2 位小数，非法/负数抛异常）与 `format_cents(cents) -> str`。
 - **验证**：`tests/test_money.py` 覆盖 `12`→1200、`12.5`→1250、`12.50`→1250、`0`→0、负数/`"abc"`/`""`/三位小数抛异常；`format_cents(1250)=="12.50"`。`pytest` 绿。
 
