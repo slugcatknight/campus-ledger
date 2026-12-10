@@ -8,3 +8,4 @@ __pycache__/
 CLAUDE.local.md
 .claude/settings.local.json
 .codeartsdoer/mem-exp-config.json
+.pytest_tmp/
