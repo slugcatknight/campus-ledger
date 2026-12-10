@@ -3,14 +3,14 @@
 
 def sum_by_month(records, month: str) -> int:
     """某个月的支出合计，单位「分」。"""
-    return sum(record.amount_cents for record in records if record.date.startswith(month))
+    return sum(record.amount_cents for record in records if record.date[:7] == month)
 
 
 def sum_by_category(records, month: str) -> dict:
     """某个月按分类汇总支出，单位「分」。返回「分类 -> 金额」。"""
     totals = {}
     for record in records:
-        if record.date.startswith(month):
+        if record.date[:7] == month:
             totals[record.category] = totals.get(record.category, 0) + record.amount_cents
     return totals
 
