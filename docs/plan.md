@@ -11,7 +11,7 @@
 ## M2 统计（分支 feat/stats）
 
 - [x] 2.1 `ledger/stats.py` 的 `sum_by_month()`。验证：`tests/test_stats.py` 通过
-- [ ] 2.2 `sum_by_category()`，空月份返回空字典。验证：`tests/test_stats.py` 通过
+- [x] 2.2 `sum_by_category()`，空月份返回空字典。验证：`tests/test_stats.py` 通过
 - [ ] 2.3 `stats` 命令和输出格式。验证：`python -m ledger stats -m 2026-12`
 
 ## M3 导出和文档（分支 feat/export）
