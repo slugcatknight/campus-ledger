@@ -6,7 +6,7 @@
 
 - [x] 1.1 `ledger/money.py` 金额解析与格式化，`ledger/store.py` 建表、插入、查询。验证：`tests/test_money.py`、`tests/test_store.py` 通过
 - [x] 1.2 `add` 命令。验证：`python -m ledger add 12.5 午饭 -c 餐饮` 输出"已记录 #1…"，`tests/test_cli.py` 通过
-- [ ] 1.3 `list` 命令，默认显示最近 10 条。验证：先 add 三条再 list，顺序从新到旧
+- [x] 1.3 `list` 命令，默认显示最近 10 条。验证：先 add 三条再 list，顺序从新到旧
 
 ## M2 统计（分支 feat/stats）
 

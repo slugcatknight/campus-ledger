@@ -6,6 +6,7 @@
 import argparse
 import contextlib
 import sys
+import unicodedata
 from datetime import date, datetime
 
 from . import store
@@ -13,6 +14,13 @@ from .errors import LedgerError
 from .money import format_cents, parse_cents
 
 DEFAULT_CATEGORY = "其他"
+DEFAULT_LIMIT = 10
+
+# 表格各列的显示宽度。中文占两列，所以按显示宽度算而不是字符个数。
+ID_WIDTH = 4
+DATE_WIDTH = 10
+CATEGORY_WIDTH = 8
+AMOUNT_WIDTH = 8
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +40,10 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("-c", "--category", default=DEFAULT_CATEGORY, help=f"分类，默认{DEFAULT_CATEGORY}")
     add.add_argument("-d", "--date", dest="day", default=None, help="日期 YYYY-MM-DD，默认今天")
     add.set_defaults(func=cmd_add)
+
+    list_cmd = sub.add_parser("list", help="看最近的记录")
+    list_cmd.add_argument("-n", "--number", dest="limit", default=None, help="显示几条，默认 10")
+    list_cmd.set_defaults(func=cmd_list)
 
     return parser
 
@@ -68,6 +80,48 @@ def cmd_add(args) -> int:
     return 0
 
 
+def cmd_list(args) -> int:
+    """看最近的记录。"""
+    limit = parse_limit(args.limit) if args.limit is not None else DEFAULT_LIMIT
+
+    with contextlib.closing(open_db(args)) as conn:
+        records = store.list_recent(conn, limit)
+
+    print(format_table(records) if records else "还没有记录。")
+    return 0
+
+
+def parse_limit(text: str) -> int:
+    """条数必须是正整数。"""
+    s = ("" if text is None else str(text)).strip()
+    try:
+        value = int(s)
+    except ValueError:
+        raise LedgerError(f"条数必须是正整数：{text}") from None
+    if value <= 0:
+        raise LedgerError(f"条数必须是正整数：{text}")
+    return value
+
+
+def format_table(records) -> str:
+    """把记录排成一张表。中文字符占两列，按显示宽度对齐。"""
+    header = [_pad("#", ID_WIDTH, "right"), _pad("日期", DATE_WIDTH), _pad("分类", CATEGORY_WIDTH), _pad("金额(元)", AMOUNT_WIDTH, "right"), "说明"]
+    lines = ["  ".join(header)]
+    for record in records:
+        lines.append(
+            "  ".join(
+                [
+                    _pad(str(record.id), ID_WIDTH, "right"),
+                    _pad(record.date, DATE_WIDTH),
+                    _pad(record.category, CATEGORY_WIDTH),
+                    _pad(format_cents(record.amount_cents), AMOUNT_WIDTH, "right"),
+                    record.note,
+                ]
+            )
+        )
+    return "\n".join(lines)
+
+
 def parse_day(text: str) -> str:
     """校验 ``YYYY-MM-DD``，并确认这一天真实存在。"""
     s = (text or "").strip()
@@ -78,6 +132,17 @@ def parse_day(text: str) -> str:
     if parsed.isoformat() != s:
         raise LedgerError(f"日期应写成 YYYY-MM-DD，并且是真实存在的日期：{text}")
     return s
+
+
+def _display_width(text: str) -> int:
+    """按终端显示宽度算长度：全角字符占两列。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in str(text))
+
+
+def _pad(text: str, width: int, align: str = "left") -> str:
+    """按显示宽度补空格，让表格各列对齐。"""
+    padding = " " * max(0, width - _display_width(text))
+    return padding + text if align == "right" else text + padding
 
 
 def open_db(args):
