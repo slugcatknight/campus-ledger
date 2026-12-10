@@ -17,4 +17,4 @@
 ## M3 导出和文档（分支 feat/export）
 
 - [x] 3.1 `ledger/exporter.py` 和 `export` 命令。验证：导出的 CSV 用 Excel 打开，中文不乱码
-- [ ] 3.2 `README.md` 使用说明。验证：全新克隆后只照 README 操作能跑通
+- [x] 3.2 `README.md` 使用说明。验证：全新克隆后只照 README 操作能跑通
