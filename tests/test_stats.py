@@ -42,3 +42,34 @@ def test_按月合计_空列表是零():
     assert stats.sum_by_month([], "2026-12") == 0
 
 # ---------- 2.2 sum_by_category ----------
+
+
+def test_按分类汇总_正常():
+    totals = stats.sum_by_category(RECORDS, "2026-12")
+    assert totals == {"餐饮": 2450, "学习": 4500, "日用": 600}
+
+
+def test_按分类汇总_只统计目标月():
+    assert stats.sum_by_category(RECORDS, "2026-11") == {"餐饮": 800}
+
+
+def test_按分类汇总_空月份返回空字典():
+    assert stats.sum_by_category(RECORDS, "2020-01") == {}
+
+
+def test_分类排序_金额从大到小():
+    totals = stats.sum_by_category(RECORDS, "2026-12")
+    assert stats.sorted_totals(totals) == [("学习", 4500), ("餐饮", 2450), ("日用", 600)]
+
+
+def test_分类排序_金额相同按分类名():
+    records = [
+        rec("2026-12-01", "饮食", 100),
+        rec("2026-12-01", "交通", 100),
+        rec("2026-12-01", "学习", 300),
+    ]
+    assert stats.sorted_totals(stats.sum_by_category(records, "2026-12")) == [
+        ("学习", 300),
+        ("交通", 100),
+        ("饮食", 100),
+    ]
