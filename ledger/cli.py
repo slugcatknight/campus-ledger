@@ -9,7 +9,7 @@ import sys
 import unicodedata
 from datetime import date, datetime
 
-from . import store
+from . import stats, store
 from .errors import LedgerError
 from .money import format_cents, parse_cents
 
@@ -21,6 +21,7 @@ ID_WIDTH = 4
 DATE_WIDTH = 10
 CATEGORY_WIDTH = 8
 AMOUNT_WIDTH = 8
+STATS_CATEGORY_WIDTH = 10
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,6 +45,10 @@ def build_parser() -> argparse.ArgumentParser:
     list_cmd = sub.add_parser("list", help="看最近的记录")
     list_cmd.add_argument("-n", "--number", dest="limit", default=None, help="显示几条，默认 10")
     list_cmd.set_defaults(func=cmd_list)
+
+    stats_cmd = sub.add_parser("stats", help="按月统计")
+    stats_cmd.add_argument("-m", "--month", default=None, help="月份 YYYY-MM，默认本月")
+    stats_cmd.set_defaults(func=cmd_stats)
 
     return parser
 
@@ -89,6 +94,42 @@ def cmd_list(args) -> int:
 
     print(format_table(records) if records else "还没有记录。")
     return 0
+
+
+def cmd_stats(args) -> int:
+    """按月统计：先一行总额，再按分类从多到少各一行。"""
+    month = parse_month(args.month) if args.month is not None else date.today().strftime("%Y-%m")
+
+    with contextlib.closing(open_db(args)) as conn:
+        records = store.month_records(conn, month)
+
+    if not records:
+        print(f"{month} 没有记录。")
+        return 0
+
+    total_cents = stats.sum_by_month(records, month)
+    lines = [f"{month} 共 {len(records)} 笔，合计 {format_cents(total_cents)} 元"]
+    for category, cents in stats.sorted_totals(stats.sum_by_category(records, month)):
+        lines.append(
+            "  "
+            + _pad(category, STATS_CATEGORY_WIDTH)
+            + _pad(format_cents(cents), AMOUNT_WIDTH, "right")
+            + " 元"
+        )
+    print("\n".join(lines))
+    return 0
+
+
+def parse_month(text: str) -> str:
+    """校验 ``YYYY-MM``，并确认这个月真实存在。"""
+    s = (text or "").strip()
+    try:
+        parsed = datetime.strptime(s, "%Y-%m")
+    except ValueError:
+        raise LedgerError(f"月份应写成 YYYY-MM，并且是真实存在的月份：{text}") from None
+    if parsed.strftime("%Y-%m") != s:
+        raise LedgerError(f"月份应写成 YYYY-MM，并且是真实存在的月份：{text}")
+    return s
 
 
 def parse_limit(text: str) -> int:

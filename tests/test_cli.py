@@ -172,3 +172,61 @@ def test_list_中文按显示宽度对齐(db, capsys):
     # 金额是右对齐的：表头"金额(元)"和各行金额的右边界应当落在同一列
     assert end_column(lines[0], "金额(元)") == end_column(lines[1], "6.00")
     assert end_column(lines[0], "金额(元)") == end_column(lines[2], "45.00")
+
+
+# ---------- stats ----------
+
+
+def test_stats_空月份只输出一行(db, capsys):
+    assert run(db, "stats", "-m", "2026-12") == 0
+    assert capsys.readouterr().out == "2026-12 没有记录。\n"
+
+
+def test_stats_逐行输出格式(db, capsys):
+    seed(
+        db,
+        [
+            ("2026-12-01", "学习", 4500, "教材"),
+            ("2026-12-02", "餐饮", 2000, "午饭"),
+            ("2026-12-03", "日常用品", 600, "洗衣液"),
+            ("2026-12-04", "餐饮", 450, "奶茶"),
+        ],
+    )
+    assert run(db, "stats", "-m", "2026-12") == 0
+    assert capsys.readouterr().out == (
+        "2026-12 共 4 笔，合计 75.50 元\n"
+        "  学习         45.00 元\n"
+        "  餐饮         24.50 元\n"
+        "  日常用品      6.00 元\n"
+    )
+
+
+def test_stats_只统计指定月份(db, capsys):
+    seed(db)  # SAMPLE 里既有 2026-11 也有 2026-12
+    run(db, "stats", "-m", "2026-12")
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "2026-12 共 4 笔，合计 75.50 元"  # 1250+1200+4500+600
+    assert "2026-11" not in out
+    assert "奶茶" not in out
+
+
+def test_stats_分类按金额从大到小(db, capsys):
+    seed(db)
+    run(db, "stats", "-m", "2026-12")
+    categories = [line.strip().split()[0] for line in capsys.readouterr().out.splitlines()[1:]]
+    assert categories == ["学习", "餐饮", "日用"]
+
+
+def test_stats_默认本月(db, capsys):
+    today = date.today()
+    seed(db, [(today.isoformat(), "餐饮", 100, "午饭")])
+    assert run(db, "stats") == 0
+    assert capsys.readouterr().out.startswith(f"{today.strftime('%Y-%m')} 共 1 笔，合计 1.00 元\n")
+
+
+@pytest.mark.parametrize("month", ["2026-13", "2026-1", "2026/12", "2026-12-01", "abcd", ""])
+def test_stats_月份非法时报错(db, capsys, month):
+    assert run(db, "stats", "-m", month) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("错误：")
