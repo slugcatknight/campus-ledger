@@ -230,3 +230,75 @@ def test_stats_月份非法时报错(db, capsys, month):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.startswith("错误：")
+
+
+def csv_lines(path):
+    return path.read_text(encoding="utf-8-sig").splitlines()
+
+
+def test_export_不给月份导出全部并按日期排序(db, tmp_path, capsys):
+    seed(db)
+    output = tmp_path / "all.csv"
+
+    assert run(db, "export", str(output)) == 0
+
+    captured = capsys.readouterr()
+    assert captured.out == f"已导出 5 条记录到 {output}\n"
+    assert captured.err == ""
+    assert output.read_bytes().startswith(b"\xef\xbb\xbf")
+    assert csv_lines(output) == [
+        "日期,分类,金额(元),说明",
+        "2026-11-30,餐饮,8.00,奶茶",
+        "2026-12-01,餐饮,12.50,午饭",
+        "2026-12-02,餐饮,12.00,晚饭",
+        "2026-12-03,学习,45.00,教材",
+        "2026-12-03,日用,6.00,洗衣液",
+    ]
+
+
+def test_export_指定月份只导出该月(db, tmp_path, capsys):
+    seed(db)
+    output = tmp_path / "november.csv"
+
+    assert run(db, "export", str(output), "-m", "2026-11") == 0
+
+    assert capsys.readouterr().out == f"已导出 1 条记录到 {output}\n"
+    assert csv_lines(output) == [
+        "日期,分类,金额(元),说明",
+        "2026-11-30,餐饮,8.00,奶茶",
+    ]
+
+
+def test_export_指定月份无记录时只写表头(db, tmp_path, capsys):
+    seed(db)
+    output = tmp_path / "empty.csv"
+
+    assert run(db, "export", str(output), "-m", "2026-10") == 0
+
+    captured = capsys.readouterr()
+    assert captured.out == f"已导出 0 条记录到 {output}\n"
+    assert captured.err == ""
+    assert csv_lines(output) == ["日期,分类,金额(元),说明"]
+
+
+@pytest.mark.parametrize("month", ["2026-13", "2026-1", "2026/12", "2026-12-01", "abcd", ""])
+def test_export_月份非法时报错且不生成文件(db, tmp_path, capsys, month):
+    output = tmp_path / "invalid.csv"
+
+    assert run(db, "export", str(output), "-m", month) == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("错误：")
+    assert not output.exists()
+
+
+def test_export_父目录不存在时报错且不建目录(db, tmp_path, capsys):
+    output = tmp_path / "不存在的目录" / "records.csv"
+
+    assert run(db, "export", str(output)) == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("错误：")
+    assert not output.parent.exists()

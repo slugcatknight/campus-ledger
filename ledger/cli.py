@@ -9,7 +9,7 @@ import sys
 import unicodedata
 from datetime import date, datetime
 
-from . import stats, store
+from . import exporter, stats, store
 from .errors import LedgerError
 from .money import format_cents, parse_cents
 
@@ -49,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
     stats_cmd = sub.add_parser("stats", help="按月统计")
     stats_cmd.add_argument("-m", "--month", default=None, help="月份 YYYY-MM，默认本月")
     stats_cmd.set_defaults(func=cmd_stats)
+
+    export_cmd = sub.add_parser("export", help="导出 CSV")
+    export_cmd.add_argument("file_path", metavar="文件路径", help="导出的 CSV 文件路径")
+    export_cmd.add_argument("-m", "--month", default=None, help="月份 YYYY-MM，默认导出全部")
+    export_cmd.set_defaults(func=cmd_export)
 
     return parser
 
@@ -117,6 +122,18 @@ def cmd_stats(args) -> int:
             + " 元"
         )
     print("\n".join(lines))
+    return 0
+
+
+def cmd_export(args) -> int:
+    """导出全部或指定月份的记录。"""
+    month = parse_month(args.month) if args.month is not None else None
+
+    with contextlib.closing(open_db(args)) as conn:
+        records = store.month_records(conn, month) if month is not None else store.all_records(conn)
+
+    exporter.export_csv(records, args.file_path)
+    print(f"已导出 {len(records)} 条记录到 {args.file_path}")
     return 0
 
 
